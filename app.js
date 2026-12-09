@@ -454,7 +454,7 @@ function cardMirrorFields(c){
   return { trelloCardId:c.id, titulo:c.titulo || 'Tarjeta sin título', cliente:c.cliente, fecha:c.vence || null,
     estado:isDone ? 'Hecho' : 'Por hacer', prioridad:'Media', notas:c.desc || '',
     asignados:ids, asignado:ids[0] || null, hideFromTasks:!!c.hideFromTasks, hideFromCalendar:!!c.hideFromCalendar,
-    orden:c.createdAt || Date.now(), creadoPor:c.creadoPor || null };
+    labels:Array.isArray(c.labels) ? c.labels : [], orden:c.createdAt || Date.now(), creadoPor:c.creadoPor || null };
 }
 async function syncCardMirror(card, createIfMissing=true){
   if (!card || deletedCardIds.has(card.id) || (myMember && myMember.role === 'cliente')) return;
@@ -510,6 +510,7 @@ async function syncTaskMirror(task, patch){
   if ('titulo' in patch) cp.titulo = patch.titulo;
   if ('fecha' in patch) cp.vence = patch.fecha || null;
   if ('notas' in patch) cp.desc = patch.notas || '';
+  if ('labels' in patch) cp.labels = Array.isArray(patch.labels) ? patch.labels : [];
   if ('estado' in patch) { cp.hecho = patch.estado === 'Hecho'; cp.ok = cp.hecho; }
   if ('asignados' in patch || 'asignado' in patch) {
     cp.asignados = assigneesOf({ ...task, ...patch });
@@ -1126,7 +1127,7 @@ function taskEl(t) {
   return div;
 }
 
-function taskEditEl(t) {
+function taskEditEl(t, onClose) {
   const wc = writableClients();
   const clientes = wc.some(c => c.id === t.cliente) ? wc : [...wc, { id: t.cliente, name: clientName(t.cliente) }];
   const div = h('div', { class: 'task task-editing' });
@@ -1146,7 +1147,7 @@ function taskEditEl(t) {
     asignado = h('div', { class: 'asg-row' }, h('span', { class: 'field-label', text: 'Asignados' }), host);
   }
   const notas = h('textarea', { class: 'ctl e-notas', placeholder: 'Detalles, acuerdos, qué falta...', value: t.notas || '' });
-  const close = () => { div.replaceWith(taskEl(t)); };
+  const close = () => { if (typeof onClose === 'function') onClose(); else div.replaceWith(taskEl(t)); };
   const save = async () => {
     const wantTop = top3.checked;
     const patch = {
@@ -1676,16 +1677,55 @@ function calMove(delta) {
   renderCalendar();
 }
 function calOpenTask(task, iso) {
-  if (!task || !canWrite(task.cliente)) { openDayModal(iso); return; }
-  task.estado === 'Hecho' ? reopen(task) : setEstado(task, 'Hecho');
+  if (!task) return;
+  if (task.trelloCardId) {
+    const card = D.cards.find(c => c.id === task.trelloCardId);
+    if (card) { openCard(card.id); return; }
+  }
+  if (!canWrite(task.cliente)) { openDayModal(iso); return; }
+  openCalendarTaskDetail(task);
+}
+function openCalendarTaskDetail(task) {
+  const backdrop = h('div', { class:'cal-task-detail-backdrop', role:'presentation' });
+  const panel = h('section', { class:'cal-task-detail-panel', role:'dialog', 'aria-modal':'true', 'aria-label':'Detalle de tarea' },
+    h('div', { class:'cal-task-detail-head' },
+      h('strong', { text:'Detalle de tarea' }),
+      h('button', { type:'button', class:'cal-task-detail-close', text:'×', 'aria-label':'Cerrar', onclick:() => backdrop.remove() })
+    ),
+    taskEditEl(task, () => backdrop.remove())
+  );
+  backdrop.append(panel);
+  backdrop.addEventListener('click', e => { if (e.target === backdrop) backdrop.remove(); });
+  const onKey = e => { if (e.key === 'Escape' && backdrop.isConnected) { backdrop.remove(); document.removeEventListener('keydown', onKey); } };
+  document.addEventListener('keydown', onKey);
+  backdrop.addEventListener('remove', () => document.removeEventListener('keydown', onKey), { once:true });
+  document.body.append(backdrop);
+  const title = panel.querySelector('.e-titulo');
+  if (title) title.focus();
 }
 function calTaskNode(task, compact) {
   const el = document.createElement('button');
   el.type = 'button';
   el.className = 'cal-task-block' + (task.estado === 'Hecho' ? ' is-done' : '');
   el.style.setProperty('--cal-task-color', clientColor(task.cliente));
-  el.textContent = task.titulo || 'Tarea';
-  el.title = task.titulo || 'Tarea';
+  const title = document.createElement('span');
+  title.className = 'cal-task-title';
+  title.textContent = task.titulo || 'Tarea';
+  el.appendChild(title);
+  const labels = (task.labels || []).map(id => LABELS.find(l => l.id === id)).filter(Boolean);
+  if (labels.length) {
+    const tags = document.createElement('span');
+    tags.className = 'cal-task-tags';
+    labels.forEach(label => {
+      const tag = document.createElement('span');
+      tag.className = 'cal-task-tag';
+      tag.style.setProperty('--cal-tag-color', label.color);
+      tag.textContent = label.name;
+      tags.appendChild(tag);
+    });
+    el.appendChild(tags);
+  }
+  el.title = [task.titulo || 'Tarea', ...labels.map(l => l.name)].join(' · ');
   el.addEventListener('click', (e) => { e.stopPropagation(); calOpenTask(task, task.fecha); });
   return el;
 }
