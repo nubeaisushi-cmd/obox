@@ -293,6 +293,10 @@ label.check input { accent-color: var(--accent); width: 16px; height: 16px; marg
 .task:hover .task-actions, .task:focus-within .task-actions { opacity: 1; pointer-events: auto; }
 @media (hover: none) { .task-actions { opacity: 1; pointer-events: auto; position: static; border: none; background: none; padding: 0; } }
 .task-av { display: inline-flex; margin-left: auto; }
+.task-label-picker { display:flex; flex-wrap:wrap; gap:7px; }
+.task-label-option { appearance:none; border:1px solid color-mix(in srgb, var(--task-label-color) 48%, var(--line)); background:color-mix(in srgb, var(--task-label-color) 10%, var(--surface)); color:var(--ink-soft); border-radius:999px; padding:6px 11px; font:600 12px/1.2 var(--font-body); cursor:pointer; transition:background .15s ease,border-color .15s ease,color .15s ease; }
+.task-label-option:hover { border-color:var(--task-label-color); }
+.task-label-option.is-selected { background:var(--task-label-color); border-color:var(--task-label-color); color:#fff; }
 .task-editing { display: block; cursor: default; padding: 20px 26px; background: var(--surface-2); }
 .task-edit-body .ctl { padding: 9px 11px; font-size: 13.5px; }
 .task-edit-body .frow { margin-top: 10px; align-items: center; }
