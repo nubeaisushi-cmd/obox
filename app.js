@@ -1127,6 +1127,20 @@ function taskEl(t) {
   return div;
 }
 
+/* Selector de etiquetas: reutiliza exactamente las etiquetas de Trello. */
+function taskLabelsPicker(host, initial=[]){
+  let selected = [...new Set((Array.isArray(initial) ? initial : []).filter(id => LABELS.some(l => l.id === id)))];
+  const paint = () => host.replaceChildren(...LABELS.map(label => {
+    const on = selected.includes(label.id);
+    return h('button', { type:'button', class:'task-label-option' + (on ? ' is-selected' : ''),
+      style:'--task-label-color:' + label.color, 'aria-pressed':on, text:label.name,
+      onclick:() => { selected = on ? selected.filter(id => id !== label.id) : [...selected, label.id]; paint(); }
+    });
+  }));
+  paint();
+  return { get:() => selected.slice(), set:(ids=[]) => { selected=[...new Set((Array.isArray(ids)?ids:[]).filter(id=>LABELS.some(l=>l.id===id)))]; paint(); } };
+}
+
 function taskEditEl(t, onClose) {
   const wc = writableClients();
   const clientes = wc.some(c => c.id === t.cliente) ? wc : [...wc, { id: t.cliente, name: clientName(t.cliente) }];
@@ -1137,6 +1151,8 @@ function taskEditEl(t, onClose) {
   cliente.disabled = !!t.trelloCardId;
   const prioridad = sel('e-prioridad', 'Prioridad', ['Alta', 'Media', 'Baja'].map(p => [p, p]), t.prioridad || 'Media');
   const top3 = h('input', { type: 'checkbox', class: 'e-top3', checked: !!t.top3 });
+  const labelsHost = h('div', { class:'task-label-picker' });
+  const labelsPick = taskLabelsPicker(labelsHost, t.labels || []);
   let asignado = null, asgPick = null;
   if (teamMode()) {
     const ms = memberChoices(t.cliente);
@@ -1152,7 +1168,7 @@ function taskEditEl(t, onClose) {
     const wantTop = top3.checked;
     const patch = {
       titulo: titulo.value.trim() || t.titulo, cliente: cliente.value, prioridad: prioridad.value,
-      top3: wantTop, notas: notas.value.trim()
+      top3: wantTop, notas: notas.value.trim(), labels: labelsPick.get()
     };
     if (asgPick) {
       const allowedIds = new Set(memberChoices(cliente.value).map(m => m.id));
@@ -1169,6 +1185,7 @@ function taskEditEl(t, onClose) {
     titulo,
     h('div', { class: 'frow' }, cliente, prioridad, h('label', { class: 'check' }, top3, ' Top 3')),
     asignado,
+    h('label', { class:'field-label mt', text:'Etiquetas' }), labelsHost,
     h('label', { class: 'field-label mt', text: 'Notas (solo se ven acá adentro)' }), notas,
     h('div', { class: 'frow mt' },
       h('button', { type: 'button', class: 'btn sm', text: 'Guardar', onclick: save }),
@@ -1345,6 +1362,7 @@ function renderCoverStats(nAtrasadas, nHoy, nTop3) {
   el.innerHTML = parts.length ? parts.join('') : (loaded ? '<span class="cover-stat ok">Sin pendientes urgentes. Buen momento.</span>' : '');
 }
 
+const formLabelsPick = taskLabelsPicker($('f-etiquetas'));
 /* ---------- Alta de tareas ---------- */
 $('add-form').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -1355,14 +1373,15 @@ $('add-form').addEventListener('submit', (e) => {
   const top3 = $('f-top3').checked;
   const data = {
     titulo, cliente, estado: $('f-estado').value,
-    prioridad: $('f-prioridad').value, fecha: $('f-fecha').value || null, top3
+    prioridad: $('f-prioridad').value, fecha: $('f-fecha').value || null, top3,
+    labels: formLabelsPick.get()
   };
   if (teamMode()) { const who = formAsg.get(); Object.assign(data, assignFields(who), assignStamp(null, who)); }
   const saved = taskAdd(data);
   if (!saved) return;
   afterAssign('tasks', saved.id, saved, data);
   showToast('Tarea agregada');
-  $('f-tarea').value = ''; $('f-top3').checked = false; asignadoTouched = false; selSig = ''; syncFormSelects();
+  $('f-tarea').value = ''; $('f-top3').checked = false; formLabelsPick.set([]); asignadoTouched = false; selSig = ''; syncFormSelects();
   if (isMobile()) { sidebarOpen = false; applyLayout(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
   else $('f-tarea').focus();
 });
