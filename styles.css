@@ -2687,3 +2687,48 @@ body:has(#view-calendar:not([hidden])) .cal-header {
 .cal-grid-month .cal-task-tag { font-size: 8.5px; }
 .cal-allday-cell .cal-task-block { height: auto; white-space: normal; }
 .cal-allday-cell .cal-task-title { white-space: nowrap; }
+
+
+/* Filtros por las mismas etiquetas que usa Trello */
+.cal-label-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.cal-label-filter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+.cal-label-filter:hover { border-color: var(--ink-faint); color: var(--ink); }
+.cal-label-filter.on {
+  border-color: var(--obox-2);
+  background: var(--obox-2);
+  color: #fff;
+  font-weight: 650;
+}
+.cal-label-filter-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+}
+.cal-label-filter.on .cal-label-filter-dot { background: #fff !important; }
+@media (max-width: 760px) {
+  .cal-label-filters { gap: 6px; margin-bottom: 10px; }
+  .cal-label-filter { min-height: 29px; padding: 4px 10px; font-size: 12px; }
+}
