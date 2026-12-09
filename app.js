@@ -1687,18 +1687,18 @@ function calOpenTask(task, iso) {
 }
 function openCalendarTaskDetail(task) {
   const backdrop = h('div', { class:'cal-task-detail-backdrop', role:'presentation' });
+  const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
   const panel = h('section', { class:'cal-task-detail-panel', role:'dialog', 'aria-modal':'true', 'aria-label':'Detalle de tarea' },
     h('div', { class:'cal-task-detail-head' },
       h('strong', { text:'Detalle de tarea' }),
-      h('button', { type:'button', class:'cal-task-detail-close', text:'×', 'aria-label':'Cerrar', onclick:() => backdrop.remove() })
+      h('button', { type:'button', class:'cal-task-detail-close', text:'×', 'aria-label':'Cerrar', onclick:close })
     ),
-    taskEditEl(task, () => backdrop.remove())
+    taskEditEl(task, close)
   );
   backdrop.append(panel);
-  backdrop.addEventListener('click', e => { if (e.target === backdrop) backdrop.remove(); });
-  const onKey = e => { if (e.key === 'Escape' && backdrop.isConnected) { backdrop.remove(); document.removeEventListener('keydown', onKey); } };
+  backdrop.addEventListener('click', e => { if (e.target === backdrop) close(); });
+  const onKey = e => { if (e.key === 'Escape' && backdrop.isConnected) close(); };
   document.addEventListener('keydown', onKey);
-  backdrop.addEventListener('remove', () => document.removeEventListener('keydown', onKey), { once:true });
   document.body.append(backdrop);
   const title = panel.querySelector('.e-titulo');
   if (title) title.focus();
