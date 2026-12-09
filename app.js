@@ -1132,8 +1132,8 @@ function taskLabelsPicker(host, initial=[]){
   let selected = [...new Set((Array.isArray(initial) ? initial : []).filter(id => LABELS.some(l => l.id === id)))];
   const paint = () => host.replaceChildren(...LABELS.map(label => {
     const on = selected.includes(label.id);
-    return h('button', { type:'button', class:'task-label-option' + (on ? ' is-selected' : ''),
-      style:'--task-label-color:' + label.color, 'aria-pressed':on, text:label.name,
+    return h('button', { type:'button', class:'lbl-btn' + (on ? ' on' : ''),
+      style:'--lbl:' + label.color, 'aria-pressed':on, text:label.name,
       onclick:() => { selected = on ? selected.filter(id => id !== label.id) : [...selected, label.id]; paint(); }
     });
   }));
