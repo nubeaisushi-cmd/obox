@@ -2668,3 +2668,20 @@ body:has(#view-calendar:not([hidden])) .cal-header {
   opacity: 0;
   transform: none;
 }
+
+
+/* Detalle de tareas abierto desde el calendario */
+.cal-task-detail-backdrop { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 20px; background: rgba(18,20,30,.48); }
+.cal-task-detail-panel { width: min(680px, 100%); max-height: min(88vh, 900px); overflow: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: 0 24px 80px rgba(0,0,0,.24); }
+.cal-task-detail-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+.cal-task-detail-head strong { font-size: 14px; }
+.cal-task-detail-close { width: 32px; height: 32px; border: 0; border-radius: 9px; background: var(--surface-2); color: var(--ink); font-size: 23px; cursor: pointer; line-height: 1; }
+.cal-task-detail-panel .task-editing { border-radius: 0 0 18px 18px; }
+.cal-task-title { display: block; overflow: hidden; text-overflow: ellipsis; }
+.cal-task-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.cal-task-tag { display: inline-block; max-width: 100%; padding: 1px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; background: var(--cal-tag-color); color: #fff; font-size: 9px; line-height: 1.35; font-weight: 650; }
+.cal-grid-month .cal-task-block { height: auto; min-height: 0; white-space: normal; }
+.cal-grid-month .cal-task-title { white-space: nowrap; }
+.cal-grid-month .cal-task-tag { font-size: 8.5px; }
+.cal-allday-cell .cal-task-block { height: auto; white-space: normal; }
+.cal-allday-cell .cal-task-title { white-space: nowrap; }
