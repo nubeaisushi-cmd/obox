@@ -120,6 +120,7 @@ let currentView = 'board', sidebarOpen = true, openDayIso = null, swapping = fal
 let pendingDeleteId = null, pendingDeleteTimer = null;
 let dailyDirty = false, weekDirty = false, selectedEnergy = '';
 let calDate = new Date();
+let calLabelFilter = 'all';
 let currentBoardId = '', openCardId = null, boardModalId = null;
 let dragging = false, deferredRender = false;
 let teamEditing = null;
@@ -1904,12 +1905,35 @@ function renderCalendarTime(grid, pool, todayS) {
   scroll.appendChild(body);
   grid.appendChild(scroll);
 }
+function renderCalendarLabelFilters() {
+  const host = $('cal-label-filters');
+  if (!host) return;
+  host.replaceChildren();
+  const options = [{ id:'all', name:'Todas', color:null }, ...LABELS];
+  options.forEach(label => {
+    const active = calLabelFilter === label.id;
+    const button = h('button', {
+      type:'button',
+      class: label.id === 'all' ? 'cal-label-filter cal-label-filter-all' + (active ? ' on' : '') : 'cal-label-filter' + (active ? ' on' : ''),
+      'aria-pressed': String(active),
+      onclick: () => { calLabelFilter = label.id; renderCalendar(); }
+    });
+    if (label.color) {
+      const dot = h('span', { class:'cal-label-filter-dot' });
+      dot.style.backgroundColor = label.color;
+      button.append(dot);
+    }
+    button.append(document.createTextNode(label.name));
+    host.append(button);
+  });
+}
 function renderCalendar() {
   const grid = $('cal-grid');
   grid.innerHTML = '';
   grid.className = 'cal-grid cal-grid-' + calView;
   const todayS = todayStr();
-  const pool = D.tasks.filter(t => t.id !== pendingDeleteId && clientVisible(t.cliente) && !t.hideFromCalendar).filter(matches);
+  const pool = D.tasks.filter(t => t.id !== pendingDeleteId && clientVisible(t.cliente) && !t.hideFromCalendar).filter(matches).filter(t => calLabelFilter === 'all' || (Array.isArray(t.labels) && t.labels.includes(calLabelFilter)));
+  renderCalendarLabelFilters();
   calSetTitle();
   if ($('cal-add-ev')) $('cal-add-ev').hidden = !hasAccess() || !!(myMember && myMember.role === 'cliente');
   if (calView === 'month') renderCalendarMonth(grid, pool, todayS);
@@ -1946,7 +1970,7 @@ function closeDayModal() {
 }
 function renderDayModalContent() {
   if (!openDayIso) return;
-  const dayTasks = D.tasks.filter(t => t.id !== pendingDeleteId && clientVisible(t.cliente) && !t.hideFromCalendar && t.fecha === openDayIso && matches(t)).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+  const dayTasks = D.tasks.filter(t => t.id !== pendingDeleteId && clientVisible(t.cliente) && !t.hideFromCalendar && t.fecha === openDayIso && matches(t) && (calLabelFilter === 'all' || (Array.isArray(t.labels) && t.labels.includes(calLabelFilter)))).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
   $('day-modal-title').textContent = fmtLong(openDayIso);
   const listEl = $('day-modal-list');
   listEl.innerHTML = '';
