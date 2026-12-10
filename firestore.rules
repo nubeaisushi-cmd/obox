@@ -184,7 +184,7 @@ service cloud.firestore {
 
       // Tu Daily, tu Semana y los tokens de aviso de tu celular: solo vos (y solo si ya sos parte del equipo).
       match /{coleccion}/{doc} {
-        allow read, write: if isMember() && !isClientRole() && request.auth.uid == uid
+        allow read, write: if isMember() && request.auth.uid == uid
                            && (coleccion == 'appearance' || (!isClientRole() && coleccion in ['daily', 'weekly', 'tokens']));
         // Los administradores pueden LEER el Daily de todo el equipo (no pueden editarlo).
         allow read: if isAdmin() && coleccion == 'daily';
