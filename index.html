@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Obox">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Obox</title>
-<script>try{var t=localStorage.getItem("obox.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' gradientUnits='userSpaceOnUse' x1='4' x2='60'%3E%3Cstop offset='0' stop-color='%23503ED2'/%3E%3Cstop offset='.55' stop-color='%239C36C8'/%3E%3Cstop offset='1' stop-color='%23E42BAB'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23050507'/%3E%3Ccircle cx='32' cy='32' r='21' fill='none' stroke='url(%23g)' stroke-width='4.4'/%3E%3Cpath d='M23.5 23.5L40.5 40.5M40.5 23.5L23.5 40.5' stroke='url(%23g)' stroke-width='2.8' fill='none'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -182,6 +182,7 @@
       <p class="sync-note" role="status"><span class="dot off" id="sync-dot"></span><span id="sync-text">Conectando…</span></p></div>
     </div>
     <div class="top-actions">
+      <button type="button" class="icon-btn" id="btn-appearance" aria-label="Personalizar apariencia" title="Personalizar apariencia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.5-3.3 1.8 1.8 0 0 1 1.4-3h1.4A3.5 3.5 0 0 0 21 11.2C21 6.7 17 3 12 3Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="10" cy="6.8" r="1"/><circle cx="15" cy="7.5" r="1"/><circle cx="17" cy="10.5" r="1"/></svg></button>
       <button type="button" class="icon-btn theme-toggle" id="btn-theme" aria-label="Cambiar entre tema claro y oscuro" title="Tema claro / oscuro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
       <button type="button" class="icon-btn" id="btn-push" aria-label="Activar avisos en este celular" title="Avisos al celular" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
@@ -341,13 +342,39 @@
 </div>
 
 
+
+<div class="day-modal-backdrop" id="appearance-backdrop">
+  <section class="day-modal appearance-modal" role="dialog" aria-modal="true" aria-labelledby="appearance-title">
+    <div class="day-modal-head">
+      <div><h2 id="appearance-title">Personalizar Obox</h2><p class="appearance-subtitle">Este diseño solo lo vas a ver vos.</p></div>
+      <button type="button" id="appearance-close" class="icon-btn" aria-label="Cerrar">×</button>
+    </div>
+    <div class="appearance-theme-choice" role="group" aria-label="Tema">
+      <button type="button" data-appearance-theme="light" aria-pressed="true">Claro</button>
+      <button type="button" data-appearance-theme="dark" aria-pressed="false">Oscuro</button>
+    </div>
+    <p class="appearance-help">Elegí los colores que querés usar. Los cambios se guardan automáticamente.</p>
+    <div class="appearance-colors">
+      <label class="appearance-color-row" for="appearance-bg"><span><strong>Fondo</strong><small>Fondo general de la página</small></span><input type="color" id="appearance-bg" value="#F0ECF9"></label>
+      <label class="appearance-color-row" for="appearance-primary"><span><strong>Primario</strong><small>Botones y acciones principales</small></span><input type="color" id="appearance-primary" value="#503ED2"></label>
+      <label class="appearance-color-row" for="appearance-secondary"><span><strong>Secundario</strong><small>Detalles y elementos destacados</small></span><input type="color" id="appearance-secondary" value="#9C36C8"></label>
+      <label class="appearance-color-row" for="appearance-tertiary"><span><strong>Terciario</strong><small>Degradados y acentos</small></span><input type="color" id="appearance-tertiary" value="#E42BAB"></label>
+      <label class="appearance-color-row" for="appearance-text"><span><strong>Texto</strong><small>Color principal de los textos</small></span><input type="color" id="appearance-text" value="#2B2542"></label>
+    </div>
+    <div class="day-modal-foot appearance-foot">
+      <button type="button" class="btn secondary sm" id="appearance-reset">Restablecer diseño original</button>
+      <span class="appearance-auto-save">Guardado automático ✓</span>
+    </div>
+  </section>
+</div>
+
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="app.js?v=20261209-1"></script>
+<script src="app.js?v=20261210-1"></script>
 <script src="app-v8.js"></script>
 </body>
 </html>
