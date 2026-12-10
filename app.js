@@ -3498,7 +3498,14 @@ function toggleTheme(){ appearance.theme = appearance.theme === 'dark' ? 'light'
   }));
   APPEARANCE_KEYS.forEach(k => {
     const input = $('appearance-' + k);
-    if (input) input.addEventListener('input', () => { appearance[k] = input.value; saveAppearance(); });
+    if (!input) return;
+    input.addEventListener('input', () => {
+      appearance[k] = input.value;
+      appearance = normalizeAppearance(appearance);
+      applyAppearance();
+      try { localStorage.setItem(appearanceStorageKey(), JSON.stringify(appearance)); } catch(e) {}
+    });
+    input.addEventListener('change', saveAppearance);
   });
   if ($('appearance-reset')) $('appearance-reset').addEventListener('click', () => {
     appearance = { theme:'light', bg:'', primary:'', secondary:'', tertiary:'', text:'' };
