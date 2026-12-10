@@ -120,6 +120,8 @@ let currentView = 'board', sidebarOpen = true, openDayIso = null, swapping = fal
 let pendingDeleteId = null, pendingDeleteTimer = null;
 let dailyDirty = false, weekDirty = false, selectedEnergy = '';
 let calDate = new Date();
+let appearance = { theme:'light', bg:'', primary:'', secondary:'', tertiary:'', text:'' };
+let appearanceStop = null;
 let calLabelFilter = 'all';
 let currentBoardId = '', openCardId = null, boardModalId = null;
 let dragging = false, deferredRender = false;
@@ -731,6 +733,7 @@ function watchMe(){
         $('app').hidden = false;
         forceView('board');
       }
+      startAppearance();
       startData();
       if (was !== me.isAdmin) { dataReset(); }
       syncScoped();
@@ -3404,22 +3407,104 @@ initStore();
 
 
 
-/* ---------- Tema claro / oscuro (Obox) ---------- */
+/* ---------- Apariencia personal de cada integrante ---------- */
+const APPEARANCE_DEFAULTS = {
+  light:{ bg:'#F0ECF9', primary:'#503ED2', secondary:'#9C36C8', tertiary:'#E42BAB', text:'#2B2542' },
+  dark:{ bg:'#17142B', primary:'#6A58E8', secondary:'#9C36C8', tertiary:'#E42BAB', text:'#EEEBFA' }
+};
+const APPEARANCE_KEYS = ['bg','primary','secondary','tertiary','text'];
+function normalizeAppearance(data){
+  const out = { theme: data && data.theme === 'dark' ? 'dark' : 'light', bg:'', primary:'', secondary:'', tertiary:'', text:'' };
+  APPEARANCE_KEYS.forEach(k => { const v = data && data[k]; if (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) out[k] = v; });
+  return out;
+}
+function appearanceStorageKey(){ return 'obox.appearance.' + (me.id || 'guest'); }
+function applyAppearance(){
+  const root = document.documentElement, theme = appearance.theme === 'dark' ? 'dark' : 'light';
+  root.setAttribute('data-theme', theme);
+  const defaults = APPEARANCE_DEFAULTS[theme];
+  const setOrClear = (name, value) => { if (value) root.style.setProperty(name, value); else root.style.removeProperty(name); };
+  setOrClear('--bg', appearance.bg);
+  setOrClear('--accent', appearance.primary);
+  setOrClear('--accent-soft', appearance.primary ? 'color-mix(in srgb, ' + appearance.primary + ' 15%, ' + (appearance.bg || defaults.bg) + ')' : '');
+  setOrClear('--obox-1', appearance.primary);
+  setOrClear('--accent-text', appearance.primary);
+  setOrClear('--accent-2', appearance.secondary);
+  setOrClear('--obox-2', appearance.secondary);
+  setOrClear('--obox-3', appearance.tertiary);
+  setOrClear('--grad', appearance.primary || appearance.secondary || appearance.tertiary
+    ? 'linear-gradient(90deg, ' + (appearance.primary || defaults.primary) + ' 0%, ' + (appearance.secondary || defaults.secondary) + ' 55%, ' + (appearance.tertiary || defaults.tertiary) + ' 100%)' : '');
+  setOrClear('--grad-diag', appearance.primary || appearance.secondary || appearance.tertiary
+    ? 'linear-gradient(135deg, ' + (appearance.primary || defaults.primary) + ' 0%, ' + (appearance.secondary || defaults.secondary) + ' 55%, ' + (appearance.tertiary || defaults.tertiary) + ' 100%)' : '');
+  if (appearance.bg) {
+    root.style.setProperty('--surface', 'color-mix(in srgb, ' + appearance.bg + ' 94%, white)');
+    root.style.setProperty('--surface-2', 'color-mix(in srgb, ' + appearance.bg + ' 86%, ' + (appearance.primary || defaults.primary) + ')');
+    root.style.setProperty('--line', 'color-mix(in srgb, ' + appearance.bg + ' 78%, ' + (appearance.text || defaults.text) + ')');
+    root.style.setProperty('--line-soft', 'color-mix(in srgb, ' + appearance.bg + ' 86%, ' + (appearance.text || defaults.text) + ')');
+    root.style.setProperty('--list-bg', 'color-mix(in srgb, ' + appearance.bg + ' 88%, ' + (appearance.primary || defaults.primary) + ')');
+    root.style.setProperty('--card-bg', 'color-mix(in srgb, ' + appearance.bg + ' 97%, white)');
+    root.style.setProperty('--card-hover', 'color-mix(in srgb, ' + appearance.bg + ' 92%, white)');
+  } else {
+    ['--surface','--surface-2','--line','--line-soft','--list-bg','--card-bg','--card-hover'].forEach(k => root.style.removeProperty(k));
+  }
+  setOrClear('--ink', appearance.text);
+  if (appearance.text) {
+    root.style.setProperty('--ink-soft', 'color-mix(in srgb, ' + appearance.text + ' 70%, ' + (appearance.bg || defaults.bg) + ')');
+    root.style.setProperty('--ink-faint', 'color-mix(in srgb, ' + appearance.text + ' 48%, ' + (appearance.bg || defaults.bg) + ')');
+  } else { root.style.removeProperty('--ink-soft'); root.style.removeProperty('--ink-faint'); }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', appearance.bg || defaults.bg);
+}
+function saveAppearance(){
+  appearance = normalizeAppearance(appearance);
+  applyAppearance();
+  try { localStorage.setItem(appearanceStorageKey(), JSON.stringify(appearance)); } catch(e) {}
+  if (mode === 'db' && me.id && myMember) {
+    dbApi.doc('users/' + me.id + '/appearance/main').set(appearance, { merge:true }).catch(() => {
+      showToast('No pude guardar tu apariencia. Revisá la conexión.', null, 4500);
+    });
+  }
+}
+function startAppearance(){
+  try { const cached = JSON.parse(localStorage.getItem(appearanceStorageKey()) || 'null'); if (cached) appearance = normalizeAppearance(cached); } catch(e) {}
+  applyAppearance();
+  if (appearanceStop) { appearanceStop(); appearanceStop = null; }
+  if (mode !== 'db' || !me.id || !myMember) return;
+  appearanceStop = dbApi.doc('users/' + me.id + '/appearance/main').onSnapshot(snap => {
+    if (!snap.exists) return;
+    appearance = normalizeAppearance(snap.data()); applyAppearance();
+    try { localStorage.setItem(appearanceStorageKey(), JSON.stringify(appearance)); } catch(e) {}
+    paintAppearanceControls();
+  }, () => {});
+}
+function paintAppearanceControls(){
+  const defaults = APPEARANCE_DEFAULTS[appearance.theme === 'dark' ? 'dark' : 'light'];
+  APPEARANCE_KEYS.forEach(k => { const input = $('appearance-' + k); if (input) input.value = appearance[k] || defaults[k]; });
+  document.querySelectorAll('[data-appearance-theme]').forEach(b => {
+    const active = b.dataset.appearanceTheme === appearance.theme;
+    b.classList.toggle('on', active); b.setAttribute('aria-pressed', String(active));
+  });
+}
+function openAppearance(){ paintAppearanceControls(); $('appearance-backdrop').classList.add('show'); }
+function closeAppearance(){ $('appearance-backdrop').classList.remove('show'); }
+function toggleTheme(){ appearance.theme = appearance.theme === 'dark' ? 'light' : 'dark'; saveAppearance(); paintAppearanceControls(); }
 (function(){
-  const root = document.documentElement;
-  function current(){ const t = root.getAttribute('data-theme'); return t || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
-  function paint(){
-    const dark = current() === 'dark';
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', dark ? '#050507' : '#F7F7F9');
-  }
-  function toggle(){
-    const next = current() === 'dark' ? 'light' : 'dark';
-    root.setAttribute('data-theme', next);
-    try { localStorage.setItem('obox.theme', next); } catch(e) {}
-    paint();
-  }
-  ['btn-theme', 'btn-theme-gate'].forEach(id => { const b = document.getElementById(id); if (b) b.addEventListener('click', toggle); });
-  paint();
+  ['btn-theme','btn-theme-gate'].forEach(id => { const b = $(id); if (b) b.addEventListener('click', toggleTheme); });
+  if ($('btn-appearance')) $('btn-appearance').addEventListener('click', openAppearance);
+  if ($('appearance-close')) $('appearance-close').addEventListener('click', closeAppearance);
+  if ($('appearance-backdrop')) $('appearance-backdrop').addEventListener('click', e => { if (e.target === $('appearance-backdrop')) closeAppearance(); });
+  document.querySelectorAll('[data-appearance-theme]').forEach(b => b.addEventListener('click', () => {
+    appearance.theme = b.dataset.appearanceTheme === 'dark' ? 'dark' : 'light'; saveAppearance(); paintAppearanceControls();
+  }));
+  APPEARANCE_KEYS.forEach(k => {
+    const input = $('appearance-' + k);
+    if (input) input.addEventListener('input', () => { appearance[k] = input.value; saveAppearance(); });
+  });
+  if ($('appearance-reset')) $('appearance-reset').addEventListener('click', () => {
+    appearance = { theme:'light', bg:'', primary:'', secondary:'', tertiary:'', text:'' };
+    saveAppearance(); paintAppearanceControls();
+  });
+  paintAppearanceControls();
 })();
 
 
