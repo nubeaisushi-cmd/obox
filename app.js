@@ -3311,6 +3311,7 @@ function renderMyProduction(){
       h('span', { class:'t-sub', text:inCycle + ' / 20' })),
     h('div', { style:'height:9px;border-radius:99px;background:var(--line, #e5e2ea);overflow:hidden;margin-bottom:22px' },
       h('div', { style:'height:100%;width:'+pct+'%;border-radius:99px;background:var(--primary, #7e3fcb)' })),
+    total > 0 && total % 20 === 0 ? h('p', { class:'t-sub', style:'margin:-10px 0 18px', text:'¡Ciclo ' + (total / 20) + ' completado! Ya empezó el siguiente.' }) : null,
     h('div', { class:'team-sec-head' }, h('h3', null, 'Pendientes'), h('span', { class:'count', text:String(pending.length) })));
   if (!pending.length) card.append(h('p', { class:'empty', text:'No tenés videos pendientes asignados.' }));
   pending.forEach(t => card.append(h('div', { class:'trow' },
