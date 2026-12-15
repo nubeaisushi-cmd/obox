@@ -3047,6 +3047,7 @@ let armedRemove = null, armedTimer = null;
 function armRemove(id){ armedRemove = id; clearTimeout(armedTimer); armedTimer = setTimeout(() => { armedRemove = null; renderTeam(); }, 4000); renderTeam(); }
 
 let teamTab = 'gestion';
+let teamProductionUid = null;
 function renderTeam(){
   const root = $('team-root');
   if (!root || !me.isAdmin) return;
@@ -3056,6 +3057,8 @@ function renderTeam(){
   if (dbOn) kids.push(teamTabsEl());
   if (dbOn && teamTab === 'daily') {
     kids.push(teamDailyCard());
+  } else if (dbOn && teamTab === 'produccion' && teamProductionUid) {
+    kids.push(teamProductionCard(teamProductionUid));
   } else if (dbOn && teamTab === 'informes' && typeof reportsCard === 'function') {
     teamDailyStop();
     kids.push(reportsCard());
@@ -3200,6 +3203,7 @@ function membersCard(){
           h('div', { class: 't-name' }, nameOf(m.id) + (m.id === me.id ? ' (vos)' : ''), ' ', h('span', { class: 'pill ' + (isAdminRow ? 'admin' : (m.role === 'viewer' ? 'viewer' : '')), text: m.owner ? 'Dueño' : (isAdminRow ? 'Admin' : (m.role === 'viewer' ? 'Solo lectura' : 'Miembro')) })),
           h('p', { class: 't-sub', text: memberSummary(m) }))),
       (editing || m.owner || m.id === me.id || (isAdminRow && !me.isOwner)) ? null : h('div', { class: 't-actions' },
+        btn('Ver producción', 'btn sm', () => { teamProductionUid = m.id; teamTab = 'produccion'; renderTeam(); }),
         btn('Editar', 'btn secondary sm', () => { teamEditing = { kind: 'member', id: m.id }; renderTeam(); }),
         btn(armed ? 'Tocá de nuevo para quitar' : 'Quitar', 'btn secondary sm', () => {
           if (!armed) { armRemove(m.id); return; }
@@ -3213,6 +3217,46 @@ function membersCard(){
   if (ms.length <= 1) card.append(h('p', { class: 'empty', style: 'padding:6px 0 0', text: 'Todavía estás solo. Compartí la página y aprobá a tu equipo desde acá.' }));
   return card;
 }
+
+function teamProductionCard(uid){
+  const member = D.members.find(m => m.id === uid);
+  const tasksById = new Map();
+  D.tasks.forEach(t => {
+    if (t.estado !== 'Hecho' || !assigneesOf(t).includes(uid)) return;
+    const key = t.trelloCardId || t.id;
+    const prev = tasksById.get(key);
+    if (!prev || (t.doneAt || 0) > (prev.doneAt || 0)) tasksById.set(key, t);
+  });
+  const completed = [...tasksById.values()].sort((a,b) => (b.doneAt || 0) - (a.doneAt || 0));
+  const total = completed.length, inCycle = total % 20, remaining = 20 - inCycle;
+  const pct = Math.round(inCycle / 20 * 100);
+  const card = h('div', { class:'card' },
+    h('div', { class:'team-sec-head' },
+      btn('← Volver al equipo', 'btn secondary sm', () => { teamProductionUid = null; teamTab = 'gestion'; renderTeam(); }),
+      h('h2', null, 'Producción · ' + (member ? nameOf(uid) : uid))),
+    h('p', { class:'t-sub', style:'margin:0 0 16px', text:'Se cuentan las tareas asignadas a esta persona que actualmente están marcadas como Hecho. Si una tarea se reabre, deja de contar.' }),
+    h('div', { class:'team-prod-stats', style:'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px' },
+      h('div', { class:'team-prod-stat', style:'padding:16px;border-radius:12px;background:var(--surface-2, #f4f3f7)' },
+        h('strong', { style:'display:block;font-size:30px;line-height:1.2', text:String(total) }),
+        h('span', { class:'t-sub', text:'Tareas completadas en total' })),
+      h('div', { class:'team-prod-stat', style:'padding:16px;border-radius:12px;background:var(--surface-2, #f4f3f7)' },
+        h('strong', { style:'display:block;font-size:30px;line-height:1.2', text:String(remaining) }),
+        h('span', { class:'t-sub', text:remaining === 1 ? 'Tarea para el próximo pago' : 'Tareas para el próximo pago' }))),
+    h('div', { style:'display:flex;justify-content:space-between;gap:12px;margin-bottom:7px' },
+      h('strong', { text:'Progreso del ciclo' }),
+      h('span', { class:'t-sub', text:inCycle + ' / 20' })),
+    h('div', { style:'height:9px;border-radius:99px;background:var(--line, #e5e2ea);overflow:hidden;margin-bottom:20px' },
+      h('div', { style:'height:100%;width:'+pct+'%;border-radius:99px;background:var(--primary, #7e3fcb)' })),
+    h('div', { class:'team-sec-head' }, h('h3', null, 'Tareas que cuentan'), h('span', { class:'count', text:String(total) })));
+  if (!completed.length) card.append(h('p', { class:'empty', text:'Todavía no hay tareas completadas asignadas a esta persona.' }));
+  completed.forEach(t => card.append(h('div', { class:'trow' },
+    h('div', { class:'client-row-name' },
+      h('div', { class:'t-name', text:t.titulo || 'Tarea sin título' }),
+      h('p', { class:'t-sub', text:[clientName(t.cliente), t.doneAt ? new Date(t.doneAt).toLocaleDateString('es-AR') : 'Fecha de cierre no registrada'].filter(Boolean).join(' · ') })),
+    h('span', { class:'td-pill ok', text:'Hecho' }))));
+  return card;
+}
+
 function campaignsCard(){
   const cs = D.campaigns.slice().sort((a,b) => (a.estado === 'activa' ? 0 : 1) - (b.estado === 'activa' ? 0 : 1) || (a.nombre || '').localeCompare(b.nombre || '', 'es'));
   const card = h('div', { class:'card' },
