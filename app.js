@@ -1619,6 +1619,8 @@ function setView(target) {
     if (target === 'boards') renderBoards();
     if (target === 'production') renderMyProduction();
     if (target === 'team') renderTeam();
+    // Cada sección empieza desde arriba, sin heredar el scroll de la vista anterior.
+    window.scrollTo(0, 0);
   });
 }
 
