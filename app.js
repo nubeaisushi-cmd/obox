@@ -73,7 +73,7 @@ const LABELS = [
   { id:'copy', name:'Copy', color:'#15875A' }, { id:'video', name:'Video', color:'#CC3A49' },
   { id:'urgente', name:'Urgente', color:'#8A6A00' }
 ];
-const MODULES = [ ['tablero','Tablero de tareas'], ['calendario','Calendario'], ['tableros','Trello'], ['semana','Semana y retro'] ];
+const MODULES = [ ['tablero','Tablero de tareas'], ['calendario','Calendario'], ['tableros','Trello'], ['semana','Semana y retro'], ['produccion','Mi producción'] ];
 const DEFAULT_COLUMNS = ['Ideas', 'En producción', 'En revisión', 'Esperando al cliente', 'Listo'];
 const ICON = {
   edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
@@ -390,6 +390,8 @@ function hasModule(m){
   if (!Array.isArray(modules)) return true;
 
   // Compatibilidad con el identificador anterior de Trello.
+  if (m === 'produccion') return Array.isArray(modules) && modules.includes('produccion');
+
   if (m === 'tableros') {
     return modules.includes('tableros') ||
            modules.includes('tableros (trello)');
@@ -940,6 +942,7 @@ function renderAll(){
   // evita saltos visuales y pérdida de estado en columnas/adjuntos.
   if (currentView === 'boards' && !openCardId) renderBoards();
   if (currentView === 'team') renderTeam();
+  if (currentView === 'production') renderMyProduction();
   if (openCardId) syncCardModal();
 }
 
@@ -949,10 +952,11 @@ const VIEWS = {
   calendar: { id:'view-calendar', mod:'calendario' },
   boards:   { id:'view-boards',   mod:'tableros' },
   week:     { id:'view-week',     mod:'semana' },
+  production:{ id:'view-production', mod:'produccion' },
   team:     { id:'view-team',     admin:true }
 };
 function viewLabel(k){
-  return { board:'Tablero', calendar:'Calendario', boards:'Trello', week:'Semana', team: mode === 'db' ? 'Equipo' : 'Clientes' }[k];
+  return { board:'Tablero', calendar:'Calendario', boards:'Trello', week:'Semana', production:'Mi producción', team: mode === 'db' ? 'Equipo' : 'Clientes' }[k];
 }
 function allowedViews(){
   if (!hasAccess()) return [];
@@ -982,6 +986,7 @@ function forceView(k){
   if (k === 'calendar') renderCalendar();
   if (k === 'week') renderWeek();
   if (k === 'boards') renderBoards();
+  if (k === 'production') renderMyProduction();
   if (k === 'team') renderTeam();
 }
 function updateFilterVisibility(){
@@ -1610,6 +1615,7 @@ function setView(target) {
     if (target === 'calendar') renderCalendar();
     if (target === 'week') renderWeek();
     if (target === 'boards') renderBoards();
+    if (target === 'production') renderMyProduction();
     if (target === 'team') renderTeam();
   });
 }
@@ -3008,7 +3014,7 @@ function memberSummary(m){
   return `${cl} · ${mods}`;
 }
 function memberForm(init, saveLabel, onSave, onCancel){
-  const savedModules = Array.isArray(init.modules) ? init.modules.map(k => k === 'tableros (trello)' ? 'tableros' : k) : MODULES.map(m => m[0]);
+  const savedModules = Array.isArray(init.modules) ? init.modules.map(k => k === 'tableros (trello)' ? 'tableros' : k) : MODULES.filter(m => m[0] !== 'produccion').map(m => m[0]);
   const st = { role: ['admin', 'viewer', 'cliente'].includes(init.role) ? init.role : 'member', all: !!init.all, clients: new Set(init.clients || []), modules: new Set(savedModules) };
   const role = h('select', { class: 'ctl', 'aria-label': 'Rol', value: st.role, onchange: (e) => { st.role = e.target.value; syncRoleFields(); } },
     h('option', { value: 'member', text: 'Miembro: crea y edita en sus clientes' }), h('option', { value: 'viewer', text: 'Solo lectura: mira pero no edita' }),
@@ -3025,10 +3031,13 @@ function memberForm(init, saveLabel, onSave, onCancel){
     allBox.disabled = isClient;
     if (isClient) { st.all = false; allBox.checked = false; }
     clientBoxes.forEach(l => { l.querySelector('input').disabled = st.all; });
+    const productionBox = modBoxes[MODULES.findIndex(m => m[0] === 'produccion')].querySelector('input');
+    productionBox.disabled = isClient;
+    if (isClient) { productionBox.checked = false; st.modules.delete('produccion'); }
   }
   syncRoleFields();
   const modBoxes = MODULES.map(m => h('label', { class: 'check' },
-    h('input', { type: 'checkbox', checked: st.modules.has(m[0]), onchange: (e) => { e.target.checked ? st.modules.add(m[0]) : st.modules.delete(m[0]); } }), m[1]));
+    h('input', { type: 'checkbox', checked: st.modules.has(m[0]), disabled: st.role === 'cliente' && m[0] === 'produccion', onchange: (e) => { e.target.checked ? st.modules.add(m[0]) : st.modules.delete(m[0]); } }), m[1]));
   return h('div', { class: 'team-edit' },
     h('fieldset', null, h('legend', { text: 'Rol' }), role),
     h('fieldset', null, h('legend', { text: 'Clientes que ve' }),
@@ -3255,6 +3264,67 @@ function teamProductionCard(uid){
       h('p', { class:'t-sub', text:[clientName(t.cliente), t.doneAt ? new Date(t.doneAt).toLocaleDateString('es-AR') : 'Fecha de cierre no registrada'].filter(Boolean).join(' · ') })),
     h('span', { class:'td-pill ok', text:'Hecho' }))));
   return card;
+}
+
+function renderMyProduction(){
+  const root = $('production-root');
+  if (!root) return;
+  if (!hasModule('produccion') || (myMember && myMember.role === 'cliente')) {
+    root.replaceChildren(h('div', { class:'card', text:'No tenés habilitado este módulo.' }));
+    return;
+  }
+  if (!loaded) {
+    root.replaceChildren(h('div', { class:'card empty', text:'Cargando tu producción…' }));
+    return;
+  }
+  const byId = new Map();
+  D.tasks.forEach(t => {
+    if (!clientVisible(t.cliente) || !assigneesOf(t).includes(me.id)) return;
+    const key = t.trelloCardId || t.id;
+    const prev = byId.get(key);
+    if (!prev || (t.doneAt || 0) > (prev.doneAt || 0)) byId.set(key, t);
+  });
+  const mine = [...byId.values()];
+  const completed = mine.filter(t => t.estado === 'Hecho')
+    .sort((a,b) => (b.doneAt || 0) - (a.doneAt || 0));
+  const pending = mine.filter(t => t.estado !== 'Hecho')
+    .sort((a,b) => (a.fecha || '9999-99-99').localeCompare(b.fecha || '9999-99-99') || (a.orden || 0) - (b.orden || 0));
+  const total = completed.length;
+  const inCycle = total % 20;
+  const remaining = inCycle === 0 ? 20 : 20 - inCycle;
+  const pct = Math.round(inCycle / 20 * 100);
+  const cycle = Math.floor(total / 20) + 1;
+  const card = h('div', { class:'card production-card' },
+    h('div', { class:'team-sec-head' }, h('h2', null, 'Mi producción')),
+    h('p', { class:'t-sub', style:'margin:0 0 16px', text:'Cada 20 tareas terminadas completás un ciclo. Todas las tareas que tenés asignadas cuentan.' }),
+    h('div', { class:'team-prod-stats', style:'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px' },
+      h('div', { class:'team-prod-stat', style:'padding:16px;border-radius:12px;background:var(--surface-2, #f4f3f7)' },
+        h('strong', { style:'display:block;font-size:30px;line-height:1.2', text:String(completed.length) }),
+        h('span', { class:'t-sub', text:'Videos terminados' })),
+      h('div', { class:'team-prod-stat', style:'padding:16px;border-radius:12px;background:var(--surface-2, #f4f3f7)' },
+        h('strong', { style:'display:block;font-size:30px;line-height:1.2', text:String(remaining) }),
+        h('span', { class:'t-sub', text:remaining === 1 ? 'Video para completar el ciclo' : 'Videos para completar el ciclo' }))),
+    h('div', { style:'display:flex;justify-content:space-between;gap:12px;margin-bottom:7px' },
+      h('strong', { text:'Ciclo ' + cycle }),
+      h('span', { class:'t-sub', text:inCycle + ' / 20' })),
+    h('div', { style:'height:9px;border-radius:99px;background:var(--line, #e5e2ea);overflow:hidden;margin-bottom:22px' },
+      h('div', { style:'height:100%;width:'+pct+'%;border-radius:99px;background:var(--primary, #7e3fcb)' })),
+    h('div', { class:'team-sec-head' }, h('h3', null, 'Pendientes'), h('span', { class:'count', text:String(pending.length) })));
+  if (!pending.length) card.append(h('p', { class:'empty', text:'No tenés videos pendientes asignados.' }));
+  pending.forEach(t => card.append(h('div', { class:'trow' },
+    h('div', { class:'client-row-name' },
+      h('div', { class:'t-name', text:t.titulo || 'Video sin título' }),
+      h('p', { class:'t-sub', text:[clientName(t.cliente), t.fecha ? 'Fecha: '+fmtShort(t.fecha) : 'Sin fecha'].join(' · ') })),
+    h('span', { class:'td-pill', text:t.estado || 'Por hacer' }))));
+  card.append(h('div', { class:'team-sec-head', style:'margin-top:22px' },
+    h('h3', null, 'Últimos videos terminados'), h('span', { class:'count', text:String(completed.length) })));
+  if (!completed.length) card.append(h('p', { class:'empty', text:'Todavía no tenés videos terminados.' }));
+  completed.slice(0,20).forEach(t => card.append(h('div', { class:'trow' },
+    h('div', { class:'client-row-name' },
+      h('div', { class:'t-name', text:t.titulo || 'Video sin título' }),
+      h('p', { class:'t-sub', text:[clientName(t.cliente), t.doneAt ? new Date(t.doneAt).toLocaleDateString('es-AR') : 'Terminado'].join(' · ') })),
+    h('span', { class:'td-pill ok', text:'Hecho' }))));
+  root.replaceChildren(card);
 }
 
 function campaignsCard(){
