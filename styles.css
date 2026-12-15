@@ -1697,7 +1697,8 @@ body:has(#view-boards:not([hidden])) .k-label[title=""] {
 #view-calendar,
 #view-boards,
 #view-week,
-#view-team {
+#view-team,
+#view-production {
   transition: opacity .2s ease, transform .2s ease;
 }
 
@@ -1705,7 +1706,8 @@ body:has(#view-boards:not([hidden])) .k-label[title=""] {
 #view-calendar.fade-out,
 #view-boards.fade-out,
 #view-week.fade-out,
-#view-team.fade-out {
+#view-team.fade-out,
+#view-production.fade-out {
   opacity: 0 !important;
   transform: translateY(6px);
 }
