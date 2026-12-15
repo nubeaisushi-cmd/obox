@@ -386,11 +386,13 @@ function hasModule(m){
 
   const modules = myMember.modules;
 
-  // Los miembros antiguos sin lista de módulos conservan el acceso.
+  // Mi producción requiere habilitación explícita, incluso en miembros antiguos.
+  if (m === 'produccion') return Array.isArray(modules) && modules.includes('produccion');
+
+  // Los miembros antiguos sin lista de módulos conservan el acceso a las secciones habituales.
   if (!Array.isArray(modules)) return true;
 
   // Compatibilidad con el identificador anterior de Trello.
-  if (m === 'produccion') return Array.isArray(modules) && modules.includes('produccion');
 
   if (m === 'tableros') {
     return modules.includes('tableros') ||
