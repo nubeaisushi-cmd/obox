@@ -3037,9 +3037,9 @@ function memberForm(init, saveLabel, onSave, onCancel){
     productionBox.disabled = isClient;
     if (isClient) { productionBox.checked = false; st.modules.delete('produccion'); }
   }
-  syncRoleFields();
   const modBoxes = MODULES.map(m => h('label', { class: 'check' },
     h('input', { type: 'checkbox', checked: st.modules.has(m[0]), disabled: st.role === 'cliente' && m[0] === 'produccion', onchange: (e) => { e.target.checked ? st.modules.add(m[0]) : st.modules.delete(m[0]); } }), m[1]));
+  syncRoleFields();
   return h('div', { class: 'team-edit' },
     h('fieldset', null, h('legend', { text: 'Rol' }), role),
     h('fieldset', null, h('legend', { text: 'Clientes que ve' }),
